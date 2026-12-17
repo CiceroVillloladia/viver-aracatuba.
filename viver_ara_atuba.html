@@ -1,0 +1,2051 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Viver Araçatuba</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fonte Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Leaflet CSS (Mapa interativo) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            esmeralda: {
+              DEFAULT: '#0F766E',
+              escuro: '#065F46',
+              claro: '#CCFBF1'
+            },
+            terracota: {
+              DEFAULT: '#EA580C',
+              ambar: '#D97706',
+              claro: '#FFEDD5'
+            },
+            areia: '#FAF7F2'
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    html, body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background-color: #FAF7F2;
+      color: #1F2937;
+    }
+    .hero-gradiente {
+      background: linear-gradient(135deg, #065F46 0%, #0F766E 65%, #D97706 100%);
+    }
+    .card-hover {
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+    .card-hover:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 20px -8px rgba(6, 95, 70, 0.18);
+      border-color: rgba(15, 118, 110, 0.45);
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animar-entrada { animation: fadeIn 0.2s ease-out; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+    .leaflet-popup-content-wrapper { border-radius: 16px; box-shadow: 0 12px 28px -6px rgba(0,0,0,0.22); }
+    .leaflet-popup-content { margin: 12px 14px; font-family: 'Inter', sans-serif; max-width: 260px; }
+    @media (max-width: 639px) {
+      .leaflet-popup-content { margin: 10px 12px; max-width: 220px; }
+    }
+  </style>
+</head>
+<body class="font-sans antialiased min-h-dvh h-dvh overflow-hidden flex flex-col selection:bg-terracota/20 selection:text-esmeralda-escuro">
+
+  <!-- BARRA SUPERIOR COMPACTA (ESTILO APP / GOOGLE MAPS) -->
+  <header class="hero-gradiente text-white shrink-0 shadow-md z-30">
+    <div class="px-2.5 sm:px-5 py-2 sm:py-2.5 flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-3">
+      <!-- Logo -->
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="w-8 h-8 rounded-xl bg-white/15 backdrop-blur flex items-center justify-center border border-white/25">
+          <svg class="w-4 h-4 text-amber-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41 1.41"></path>
+          </svg>
+        </span>
+        <div class="leading-tight">
+          <h1 class="font-extrabold text-xs sm:text-sm tracking-tight whitespace-nowrap">Viver <span class="text-amber-200">Araçatuba</span></h1>
+          <p class="text-[10px] text-emerald-100/90 hidden sm:block">Guia Turístico</p>
+        </div>
+      </div>
+
+      <!-- Previsão do Tempo em Graus Celsius (visível no celular e desktop) -->
+      <div id="widgetClima" title="Previsão do tempo em Araçatuba (°C)"
+        class="flex items-center gap-1.5 sm:gap-2 bg-white/15 hover:bg-white/20 backdrop-blur border border-white/25 rounded-xl px-2 sm:px-3 py-1 sm:py-1.5 text-xs shrink-0 transition">
+        <span id="climaIcone" class="text-sm sm:text-base leading-none">☀️</span>
+        <div class="leading-tight">
+          <div class="flex items-center gap-1 font-extrabold text-white text-[11px] sm:text-xs">
+            <span id="climaTemp">--°C</span>
+            <span id="climaMinMax" class="text-[10px] font-semibold text-amber-200 hidden md:inline">Mín --° / Máx --°</span>
+          </div>
+          <div id="climaDescricao" class="text-[10px] text-emerald-100 truncate max-w-[85px] sm:max-w-[140px] hidden sm:block">Carregando clima...</div>
+        </div>
+      </div>
+
+      <!-- Ações principais no topo à direita em telas pequenas -->
+      <div class="flex items-center gap-1.5 sm:gap-2 ml-auto sm:ml-0 order-2 sm:order-3 shrink-0">
+        <button id="btnAbrirRoteiro" type="button"
+          class="shrink-0 inline-flex items-center gap-1 sm:gap-1.5 bg-white text-esmeralda-escuro hover:bg-amber-50 font-semibold text-xs px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl shadow-sm transition cursor-pointer">
+          <svg class="w-4 h-4 text-terracota shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path>
+          </svg>
+          <span class="hidden md:inline">Meu Roteiro</span>
+          <span id="contadorRoteiro" class="min-w-[18px] h-[18px] px-1 rounded-full bg-terracota text-white text-[10px] font-bold inline-flex items-center justify-center">0</span>
+        </button>
+        <button id="btnCriarRoteiroDia" type="button"
+          class="shrink-0 inline-flex items-center gap-1 sm:gap-1.5 bg-terracota hover:bg-orange-700 text-white font-semibold text-xs px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl shadow-sm transition cursor-pointer">
+          <span>🗓️</span>
+          <span class="hidden lg:inline">Criar Roteiro do Dia</span>
+          <span class="inline lg:hidden">Roteiro</span>
+        </button>
+      </div>
+
+      <!-- Barra de busca (linha própria no celular, centralizada no tablet/PC) -->
+      <div class="w-full sm:w-auto sm:flex-1 max-w-full sm:max-w-md order-3 sm:order-2 relative flex items-center bg-white rounded-xl shadow-sm px-2.5 py-1.5 z-40">
+        <svg class="w-4 h-4 text-slate-400 shrink-0 mr-2" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path stroke-linecap="round" d="M20 20l-3.5-3.5"></path>
+        </svg>
+        <input id="campoBusca" type="text" autocomplete="off"
+          placeholder="Buscar em Araçatuba..."
+          class="w-full text-slate-800 placeholder-slate-400 bg-transparent outline-none text-xs sm:text-sm" />
+        <button id="btnLimparBusca" type="button" class="hidden p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer" title="Limpar busca">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+          </svg>
+        </button>
+
+        <!-- Menu suspenso de resultados da busca -->
+        <div id="resultadosBuscaDropdown"
+          class="hidden absolute top-full left-0 right-0 mt-1.5 bg-white text-stone-800 rounded-2xl shadow-2xl border border-stone-200 max-h-72 sm:max-h-80 overflow-y-auto z-50 divide-y divide-stone-100">
+        </div>
+      </div>
+    </div>
+
+    <!-- Barra horizontal de filtros de categoria e faixa de preço -->
+    <div class="px-2.5 sm:px-5 pb-2 sm:pb-2.5 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div id="filtrosCategorias" class="flex items-center gap-1.5 shrink-0" role="group" aria-label="Filtrar atrações por categoria">
+          <!-- Renderizado via JS -->
+        </div>
+        <select id="filtroFaixaPreco" aria-label="Filtrar por média de preço"
+          class="bg-white/95 text-stone-800 text-[11px] sm:text-xs font-semibold px-2.5 py-1.5 rounded-full border border-white shadow-xs outline-none cursor-pointer shrink-0">
+          <option value="Todos">💰 Preço: Todos</option>
+          <option value="Gratuito">🎟️ Gratuito</option>
+          <option value="Economico">💵 Econômico (até R$ 45)</option>
+          <option value="Moderado">💳 Moderado (R$ 45 a R$ 110)</option>
+          <option value="Alto">✨ Classe Alta (R$ 110+)</option>
+        </select>
+        <button id="btnPertoDeMim" type="button"
+          class="bg-amber-200 hover:bg-amber-100 text-stone-900 text-[11px] sm:text-xs font-bold px-2.5 py-1.5 rounded-full border border-white/80 shadow-xs transition cursor-pointer shrink-0">
+          📍 Perto de Mim
+        </button>
+      </div>
+      <span id="resumoResultados" class="text-[11px] font-medium text-emerald-100 whitespace-nowrap shrink-0 hidden md:inline">
+        32 atrações
+      </span>
+    </div>
+  </header>
+
+  <!-- CONTEÚDO PRINCIPAL EM TELA ÚNICA (LISTA À ESQUERDA + MAPA GRANDE À DIREITA) -->
+  <main class="flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden relative">
+
+    <!-- PAINEL LATERAL ESQUERDO: LISTA DE ATRAÇÕES -->
+    <aside class="w-full md:w-[340px] lg:w-[380px] xl:w-[410px] h-[44%] md:h-full bg-areia border-t md:border-t-0 md:border-r border-stone-200/90 flex flex-col shrink-0 order-2 md:order-1 min-h-0">
+      <div class="flex-1 overflow-y-auto p-2.5 sm:p-3 space-y-2.5">
+        <div id="gradeAtracoes" class="space-y-2 sm:space-y-2.5">
+          <!-- Cards compactos renderizados via JS -->
+        </div>
+
+        <!-- Estado vazio da busca -->
+        <div id="estadoVazio" class="hidden bg-white rounded-2xl border border-stone-200 p-6 text-center shadow-sm">
+          <h3 class="text-sm font-bold text-stone-800 mb-1">Nenhuma atração encontrada</h3>
+          <p class="text-xs text-stone-500 mb-3">Tente outro termo ou limpe os filtros.</p>
+          <button id="btnResetarFiltros" type="button"
+            class="px-4 py-2 rounded-xl bg-esmeralda text-white text-xs font-semibold hover:bg-esmeralda-escuro transition cursor-pointer">
+            Mostrar todas
+          </button>
+        </div>
+
+        <!-- Roteiros sugeridos compactos no fim da lista -->
+        <div class="pt-3 border-t border-stone-200/80">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-terracota px-1 mb-2">Roteiros Rápidos</p>
+          <div id="gradeRoteiros" class="space-y-2">
+            <!-- Renderizado via JS -->
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAPA GRANDE OCUPANDO TODO O RESTANTE DA TELA -->
+    <section class="flex-1 relative min-h-0 h-[56%] md:h-full order-1 md:order-2">
+      <!-- Controles flutuantes sobre o mapa -->
+      <div class="absolute top-2.5 right-2.5 sm:top-3 sm:right-3 z-[400] flex items-center gap-1 sm:gap-1.5 bg-white/95 backdrop-blur p-1 sm:p-1.5 rounded-xl shadow-lg border border-stone-200/80">
+        <button id="btnMapaRuas" type="button"
+          class="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold bg-white text-stone-700 border border-stone-200 hover:border-esmeralda transition cursor-pointer">
+          Ruas
+        </button>
+        <button id="btnMapaSatelite" type="button"
+          class="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold bg-esmeralda text-white transition cursor-pointer">
+          Satélite
+        </button>
+        <button id="btnCentralizarMapa" type="button"
+          class="px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold bg-white text-stone-700 border border-stone-200 hover:border-esmeralda transition cursor-pointer">
+          Centralizar
+        </button>
+      </div>
+
+      <div id="mapaAracatuba" class="w-full h-full z-0"></div>
+    </section>
+
+  </main>
+
+  <!-- 5. MODAL DE DETALHES DA ATRAÇÃO -->
+  <div id="modalDetalhes" class="fixed inset-0 z-50 hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="modalTitulo">
+    <!-- Fundo escurecido -->
+    <div id="modalBackdrop" class="absolute inset-0 bg-stone-950/60 backdrop-blur-xs"></div>
+
+    <!-- Conteúdo do Modal -->
+    <div class="relative bg-white w-full max-w-lg rounded-3xl shadow-2xl overflow-hidden z-10 animar-entrada max-h-[90vh] flex flex-col">
+      <!-- Topo colorido com ícone/categoria -->
+      <div id="modalTopo" class="p-6 text-white relative">
+        <button id="btnFecharModal" type="button"
+          class="absolute top-4 right-4 w-9 h-9 rounded-full bg-black/20 hover:bg-black/35 text-white flex items-center justify-center transition cursor-pointer"
+          aria-label="Fechar detalhes">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+          </svg>
+        </button>
+        <span id="modalCategoria" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 text-xs font-semibold mb-3"></span>
+        <h3 id="modalTitulo" class="text-2xl font-extrabold leading-tight pr-8"></h3>
+        <p id="modalBairro" class="text-sm text-white/90 mt-1 flex items-center gap-1.5"></p>
+      </div>
+
+      <!-- Corpo rolável -->
+      <div class="p-6 space-y-5 overflow-y-auto">
+        <div>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-stone-400 mb-1.5">Sobre o local</h4>
+          <p id="modalDescricao" class="text-sm sm:text-base text-stone-700 leading-relaxed"></p>
+        </div>
+
+        <div class="bg-areia rounded-2xl p-4 border border-amber-200/70">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-terracota-ambar mb-1 flex items-center gap-1.5">
+            <span>💡</span> Dica Local
+          </h4>
+          <p id="modalDica" class="text-sm text-stone-700 leading-relaxed"></p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="bg-emerald-50/70 rounded-2xl p-3.5 border border-emerald-200/70">
+            <h4 class="text-[11px] font-bold uppercase tracking-wider text-esmeralda-escuro mb-1">💰 Média de preço</h4>
+            <p id="modalPreco" class="text-sm font-semibold text-stone-800"></p>
+          </div>
+          <div class="bg-amber-50/70 rounded-2xl p-3.5 border border-amber-200/70">
+            <h4 class="text-[11px] font-bold uppercase tracking-wider text-amber-800 mb-1">🕒 Funcionamento</h4>
+            <p id="modalHorario" class="text-sm font-semibold text-stone-800"></p>
+          </div>
+        </div>
+
+        <div class="bg-stone-50 rounded-2xl p-4 border border-stone-200/80">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-stone-400 mb-1">Endereço</h4>
+          <p id="modalEndereco" class="text-sm font-medium text-stone-800"></p>
+          <div class="flex flex-wrap gap-2 mt-3">
+            <button id="btnCopiarEndereco" type="button"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-stone-300 hover:border-esmeralda text-xs sm:text-sm font-semibold text-stone-700 hover:text-esmeralda transition cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"></path>
+              </svg>
+              <span id="textoCopiarEndereco">Copiar endereço</span>
+            </button>
+            <a id="btnRotaGoogleMaps" href="#" target="_blank" rel="noopener noreferrer"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-terracota hover:bg-orange-700 text-white text-xs sm:text-sm font-semibold transition shadow-xs">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"></path>
+              </svg>
+              Rota no Google Maps
+            </a>
+            <a id="btnGoogleMaps" href="#" target="_blank" rel="noopener noreferrer"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-esmeralda hover:bg-esmeralda-escuro text-white text-xs sm:text-sm font-semibold transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path>
+              </svg>
+              Ver local no Maps
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Rodapé com botão de roteiro -->
+      <div class="p-4 sm:p-5 bg-stone-50 border-t border-stone-200">
+        <button id="btnToggleRoteiroModal" type="button"
+          class="w-full py-3 rounded-2xl font-bold text-sm sm:text-base transition flex items-center justify-center gap-2 cursor-pointer">
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. GAVETA LATERAL (DRAWER) "MEU ROTEIRO" -->
+  <div id="drawerRoteiro" class="fixed inset-0 z-50 hidden" role="dialog" aria-modal="true" aria-labelledby="tituloDrawer">
+    <div id="drawerBackdrop" class="absolute inset-0 bg-stone-950/50 backdrop-blur-xs"></div>
+
+    <aside class="absolute top-0 right-0 h-full w-full max-w-md bg-white shadow-2xl flex flex-col z-10 animar-entrada">
+      <!-- Cabeçalho -->
+      <div class="p-5 border-b border-stone-200 flex items-center justify-between bg-esmeralda-escuro text-white">
+        <div>
+          <h2 id="tituloDrawer" class="text-lg font-extrabold flex items-center gap-2">
+            <span>Meu Roteiro</span>
+            <span id="contadorDrawer" class="px-2 py-0.5 rounded-full bg-terracota text-white text-xs font-bold">0</span>
+          </h2>
+          <p id="subtituloDrawer" class="text-xs text-emerald-100/90 mt-0.5">Salvo automaticamente no seu navegador</p>
+        </div>
+        <button id="btnFecharDrawer" type="button"
+          class="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center transition cursor-pointer"
+          aria-label="Fechar Meu Roteiro">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Abas do Roteiro: Ver Dia (Cronograma) vs Criar / Adicionar Locais -->
+      <div class="px-5 pt-3 bg-white border-b border-stone-200 flex gap-2 shrink-0">
+        <button id="abaVerDia" type="button"
+          class="flex-1 py-2.5 px-3 rounded-t-xl text-xs font-extrabold border-b-2 border-esmeralda text-esmeralda-escuro bg-emerald-50/60 transition cursor-pointer">
+          ☀️ O Que Fazer no Dia
+        </button>
+        <button id="abaCriarRoteiro" type="button"
+          class="flex-1 py-2.5 px-3 rounded-t-xl text-xs font-extrabold border-b-2 border-transparent text-stone-500 hover:text-stone-800 transition cursor-pointer">
+          ➕ Criar / Montar Dia
+        </button>
+      </div>
+
+      <!-- Resumo rápido do dia e estimativa de média de preços -->
+      <div id="resumoDiaBar" class="px-5 py-2.5 bg-amber-50/90 border-b border-amber-200/70 flex items-center justify-between gap-2 text-[11px] text-amber-950 shrink-0">
+        <span id="resumoParadasDia" class="font-bold">0 paradas no dia</span>
+        <span id="resumoMediaPrecoDia" class="font-extrabold text-esmeralda-escuro">💰 Média: R$ 0</span>
+        <span id="resumoPeriodosDia" class="text-amber-800 font-medium hidden sm:inline">🌅 0 • ☀️ 0 • 🌙 0</span>
+      </div>
+
+      <!-- Lista de itens / Montador do dia -->
+      <div id="listaRoteiroDrawer" class="flex-1 overflow-y-auto p-5 space-y-3 bg-areia">
+        <!-- Renderizado via JS -->
+      </div>
+
+      <!-- Ações do roteiro -->
+      <div class="p-4 border-t border-stone-200 bg-white space-y-2.5">
+        <a id="btnCompartilharWhatsApp" href="#" target="_blank" rel="noopener noreferrer"
+          class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-2 transition cursor-pointer shadow-xs">
+          <span>📲</span>
+          <span>Compartilhar no WhatsApp</span>
+        </a>
+        <button id="btnCopiarRoteiro" type="button"
+          class="w-full py-3 rounded-xl bg-esmeralda hover:bg-esmeralda-escuro text-white font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+            <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"></path>
+          </svg>
+          <span id="textoCopiarRoteiro">Copiar roteiro em texto</span>
+        </button>
+        <button id="btnLimparRoteiro" type="button"
+          class="w-full py-2.5 rounded-xl border border-stone-300 hover:border-red-300 hover:bg-red-50 hover:text-red-700 text-stone-600 font-semibold text-sm transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+          Limpar roteiro
+        </button>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Toast de notificação -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] hidden px-5 py-3 rounded-2xl bg-stone-900 text-white text-sm font-medium shadow-xl">
+  </div>
+
+  <!-- Leaflet JS (Mapa interativo) -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- JAVASCRIPT -->
+  <script>
+    const STORAGE_KEY = "viver_aracatuba_meu_roteiro_v1";
+    const STORAGE_PERIODOS_KEY = "viver_aracatuba_periodos_dia_v1";
+
+    const PERIODOS_DIA = ["Manhã", "Tarde", "Noite"];
+    const ESTILO_PERIODO = {
+      "Manhã": { icone: "🌅", badge: "bg-amber-100 text-amber-900 border-amber-300" },
+      "Tarde": { icone: "☀️", badge: "bg-orange-100 text-orange-900 border-orange-300" },
+      "Noite": { icone: "🌙", badge: "bg-indigo-100 text-indigo-900 border-indigo-300" }
+    };
+
+    const CATEGORIAS = [
+      "Todos",
+      "Parques e Natureza",
+      "Cultura e História",
+      "Compras e Lazer",
+      "Gastronomia"
+    ];
+
+    const ESTILO_CATEGORIA = {
+      "Parques e Natureza": {
+        icone: "🌿",
+        corHex: "#059669",
+        badge: "bg-emerald-50 text-esmeralda-escuro border-emerald-200",
+        topo: "bg-gradient-to-br from-emerald-700 to-teal-600"
+      },
+      "Cultura e História": {
+        icone: "🏛️",
+        corHex: "#D97706",
+        badge: "bg-amber-50 text-amber-800 border-amber-200",
+        topo: "bg-gradient-to-br from-amber-700 to-orange-600"
+      },
+      "Compras e Lazer": {
+        icone: "🛍️",
+        corHex: "#0F766E",
+        badge: "bg-teal-50 text-teal-800 border-teal-200",
+        topo: "bg-gradient-to-br from-teal-700 to-emerald-600"
+      },
+      "Gastronomia": {
+        icone: "🍽️",
+        corHex: "#EA580C",
+        badge: "bg-orange-50 text-orange-800 border-orange-200",
+        topo: "bg-gradient-to-br from-orange-600 to-amber-600"
+      }
+    };
+
+    const ATRACOES = [
+      {
+        id: "lagoa-miguelao",
+        nome: "Lagoa do Miguelão",
+        categoria: "Parques e Natureza",
+        bairro: "Lagoa do Miguelão / Zona Norte",
+        coords: [-21.1865, -50.4228],
+        preco: "Gratuito",
+        valorMedio: 0,
+        resumo: "Um dos cartões-postais mais queridos para caminhadas, esportes e contemplar o pôr do sol.",
+        descricao: "Área de lazer arborizada com espelho d'água, pista de caminhada e espaço perfeito para reunir família e amigos no fim de tarde.",
+        dica: "Chegue por volta das 17h para curtir a brisa mais fresca e fotografar o pôr do sol refletido na água.",
+        endereco: "Av. José Ferreira Baptista - Lagoa do Miguelão, Araçatuba - SP",
+        horario: "Aberto 24h (melhor até 20h)"
+      },
+      {
+        id: "parque-baguacu",
+        nome: "Parque Ecológico Baguaçu",
+        categoria: "Parques e Natureza",
+        bairro: "Bairro São João",
+        coords: [-21.2178, -50.4482],
+        preco: "Gratuito",
+        valorMedio: 0,
+        resumo: "Refúgio verde no meio da cidade com trilhas sombreadas e contato direto com a natureza.",
+        descricao: "O Parque Ecológico Baguaçu preserva mata nativa, riachos e áreas de descanso, sendo ideal para caminhadas leves, piqueniques e observação de pássaros.",
+        dica: "Leve água e tênis confortável; pela manhã o clima é mais agradável e o parque é bem tranquilo.",
+        endereco: "Rua Baguaçu, 1259 - São João, Araçatuba - SP",
+        horario: "Todos os dias, 06h às 18h"
+      },
+      {
+        id: "parque-fazenda",
+        nome: "Parque da Fazenda",
+        categoria: "Parques e Natureza",
+        bairro: "Jardim Nova Yorque",
+        coords: [-21.2191, -50.4205],
+        preco: "Gratuito",
+        valorMedio: 0,
+        resumo: "Espaço amplo ao ar livre com muito verde, lago e estrutura para lazer em família.",
+        descricao: "Local tradicional para quem busca sossego, atividades físicas ao ar livre e um ambiente agradável cercado por árvores frondosas.",
+        dica: "Ótima opção para começar o domingo com uma caminhada leve e depois tomar café em uma padaria próxima.",
+        endereco: "Av. Dr. Alcides Fagundes Chagas, 222 - Jardim Nova Yorque, Araçatuba - SP",
+        horario: "Todos os dias, 06h às 21h"
+      },
+      {
+        id: "hot-planet-thermas",
+        nome: "Hot Planet Thermas Park",
+        categoria: "Parques e Natureza",
+        bairro: "Bairro Pinheiros",
+        coords: [-21.2025056, -50.405046],
+        preco: "R$ 50 a R$ 110 / ingresso (variável)",
+        valorMedio: 80,
+        resumo: "Parque aquático de águas termais naturais com piscinas, ofurôs, toboáguas e área kids.",
+        descricao: "Um dos principais parques aquáticos termais de Araçatuba e região, oferecendo piscinas aquecidas, ofurôs, Ilha Kids, toboáguas, recreação e praça de alimentação para passar o dia em família.",
+        dica: "Chegue cedo para aproveitar as piscinas e ofurôs com calma e confira o calendário de abertura e promoções antecipadas no site oficial.",
+        endereco: "Rua Dr. Keisaburo Fujihara, 390 - Pinheiros, Araçatuba - SP",
+        horario: "Qui a Dom e feriados, 10h às 18h"
+      },
+      {
+        id: "praca-joao-pessoa",
+        nome: "Praça João Pessoa",
+        categoria: "Cultura e História",
+        bairro: "Centro",
+        coords: [-21.2094, -50.4337],
+        preco: "Gratuito",
+        valorMedio: 0,
+        resumo: "Praça charmosa no coração da cidade, cercada por comércio, cafés e movimento local.",
+        descricao: "Tradicional ponto de encontro dos araçatubenses, a Praça João Pessoa conecta o centro comercial a edifícios históricos e oferece bancos sombreados para descansar.",
+        dica: "Aproveite para combinar o passeio com o Calçadão da Marechal Deodoro, que fica a poucos passos.",
+        endereco: "Praça João Pessoa - Centro, Araçatuba - SP",
+        horario: "Aberto 24h"
+      },
+      {
+        id: "praca-rui-barbosa",
+        nome: "Praça Rui Barbosa",
+        categoria: "Cultura e História",
+        bairro: "Centro",
+        coords: [-21.2072, -50.4328],
+        preco: "Gratuito",
+        valorMedio: 0,
+        resumo: "Marco histórico e cultural que conta parte da trajetória de fundação de Araçatuba.",
+        descricao: "Com paisagismo clássico, monumentos e proximidade com a Catedral, a Praça Rui Barbosa é parada obrigatória para conhecer a história do centro.",
+        dica: "Em épocas festivas e fins de semana a praça costuma ter iluminação especial e boa movimentação.",
+        endereco: "Praça Rui Barbosa - Centro, Araçatuba - SP",
+        horario: "Aberto 24h"
+      },
+      {
+        id: "museu-marechal-rondon",
+        nome: "Museu Histórico e Pedagógico Marechal Cândido Rondon",
+        categoria: "Cultura e História",
+        bairro: "Centro",
+        coords: [-21.2059, -50.4342],
+        preco: "Gratuito",
+        valorMedio: 0,
+        resumo: "Acervo que preserva a memória, a cultura e o desenvolvimento de Araçatuba e região.",
+        descricao: "Reúne fotografias, documentos e objetos antigos que ajudam moradores e turistas a entenderem as raízes históricas do noroeste paulista.",
+        dica: "Verifique o horário de abertura durante a semana antes de visitar, pois é um passeio cultural rápido e enriquecedor.",
+        endereco: "Rua XV de Novembro, 421 - Centro, Araçatuba - SP",
+        horario: "Ter a Sex, 08h às 17h"
+      },
+      {
+        id: "catedral-aparecida",
+        nome: "Catedral Nossa Senhora Aparecida",
+        categoria: "Cultura e História",
+        bairro: "Centro",
+        coords: [-21.2067, -50.4325],
+        preco: "Gratuito",
+        valorMedio: 0,
+        resumo: "Principal templo católico da cidade, admirado pela arquitetura imponente e tranquilidade.",
+        descricao: "Localizada na região central, a catedral é um dos símbolos arquitetônicos e religiosos mais importantes de Araçatuba, com amplo espaço interno.",
+        dica: "Entre em silêncio para apreciar os vitrais e a beleza do interior; ao entardecer a fachada fica muito bonita.",
+        endereco: "Praça Rui Barbosa - Centro, Araçatuba - SP",
+        horario: "Todos os dias, 07h às 19h"
+      },
+      {
+        id: "shopping-praca-nova",
+        nome: "Shopping Praça Nova Araçatuba",
+        categoria: "Compras e Lazer",
+        bairro: "Jardim Guanabara",
+        coords: [-21.2369, -50.4176],
+        preco: "Gratuito (lojas variam)",
+        valorMedio: 0,
+        resumo: "Centro de compras moderno com cinema, grandes marcas e praça de alimentação variada.",
+        descricao: "Ideal para fugir do calor nos dias mais quentes, o Shopping Praça Nova oferece lazer completo, estacionamento fácil, lojas e restaurantes.",
+        dica: "Excelente parada para almoçar, assistir a um filme ou encerrar o dia com conforto e ar-condicionado.",
+        endereco: "Rua Carlos Pereira da Silva, 6000 - Jardim Guanabara, Araçatuba - SP",
+        horario: "Seg a Sáb 10h-22h | Dom 14h-20h"
+      },
+      {
+        id: "aracatuba-shopping",
+        nome: "Araçatuba Shopping",
+        categoria: "Compras e Lazer",
+        bairro: "Centro / Av. dos Araçás",
+        coords: [-21.2008, -50.4397],
+        preco: "Gratuito (lojas variam)",
+        valorMedio: 0,
+        resumo: "Tradicional shopping da cidade, muito bem localizado e com ótima praça de alimentação.",
+        descricao: "Com fácil acesso pela região central, reúne lojas, serviços, cinema e opções gastronômicas práticas para toda a família.",
+        dica: "Ótima escolha para quem quer resolver compras rápidas e fazer uma refeição em ambiente climatizado.",
+        endereco: "Av. dos Araçás, 1500 - Centro, Araçatuba - SP",
+        horario: "Seg a Sáb 10h-22h | Dom 12h-20h"
+      },
+      {
+        id: "calcadao-marechal-deodoro",
+        nome: "Calçadão da Marechal Deodoro",
+        categoria: "Compras e Lazer",
+        bairro: "Centro",
+        coords: [-21.2087, -50.4332],
+        preco: "Gratuito (compras variadas)",
+        valorMedio: 0,
+        resumo: "O principal corredor comercial a pé do centro, cheio de lojas, cafés e vida local.",
+        descricao: "Espaço exclusivo para pedestres onde é possível sentir o ritmo do dia a dia de Araçatuba, com grande variedade de comércio e serviços.",
+        dica: "Prefira visitar no período da manhã ou no fim da tarde, quando o sol está mais ameno.",
+        endereco: "Rua Marechal Deodoro - Centro, Araçatuba - SP",
+        horario: "Seg a Sex 09h-18h | Sáb 09h-13h"
+      },
+      {
+        id: "av-brasilia-gastronomia",
+        nome: "Avenida Brasília (Bares & Restaurantes)",
+        categoria: "Gastronomia",
+        bairro: "Av. Brasília / Nova Yorque",
+        coords: [-21.2248, -50.4272],
+        preco: "R$ 40 a R$ 110 / pessoa",
+        valorMedio: 75,
+        resumo: "O principal corredor gastronômico e boêmio da cidade, com opções para todos os gostos.",
+        descricao: "Concentra restaurantes, hamburguerias artesanais, bares tradicionais e choperias que movimentam as noites de Araçatuba.",
+        dica: "Nas noites de sexta e sábado o movimento é intenso; chegue cedo para garantir uma boa mesa ao ar livre.",
+        endereco: "Av. Brasília - Jardim Nova Yorque, Araçatuba - SP",
+        horario: "Diariamente, 17h às 00h"
+      },
+      {
+        id: "churrascarias-sorveterias",
+        nome: "Churrascarias & Sorveterias Tradicionais",
+        categoria: "Gastronomia",
+        bairro: "Região Central e Av. Brasília",
+        coords: [-21.2165, -50.4301],
+        preco: "R$ 35 a R$ 95 / pessoa",
+        valorMedio: 65,
+        resumo: "Sabores clássicos do interior: boas carnes na brasa e sorvetes perfeitos para o calor.",
+        descricao: "Araçatuba é referência na pecuária paulista, o que se reflete em churrascarias de alta qualidade e sorveterias artesanais espalhadas pela cidade.",
+        dica: "Não saia da cidade sem experimentar um corte nobre no almoço seguido de um sorvete bem gelado à tarde.",
+        endereco: "Av. Brasília e região central, Araçatuba - SP",
+        horario: "Almoço 11h-15h | Noite 18h-23h"
+      },
+      {
+        id: "restaurante-classe-alta",
+        nome: "Cozinha Contemporânea & Carnes Nobres (Classe Alta)",
+        categoria: "Gastronomia",
+        bairro: "Jardim Nova Yorque / Av. Brasília",
+        coords: [-21.2265, -50.4235],
+        preco: "R$ 130 a R$ 220 / pessoa",
+        valorMedio: 175,
+        resumo: "Experiência sofisticada com cortes nobres, carta de vinhos e ambiente climatizado.",
+        descricao: "Opções de alta gastronomia em Araçatuba voltadas para jantares especiais, negócios e celebrações, com atendimento diferenciado e pratos autorais.",
+        dica: "Recomenda-se fazer reserva antecipada às sextas e sábados à noite.",
+        endereco: "Av. Brasília e entorno do Jardim Nova Yorque, Araçatuba - SP",
+        horario: "Ter a Dom, 12h-15h e 19h-23h30"
+      },
+      {
+        id: "restaurante-economico",
+        nome: "Restaurantes Caseiros & Self-Service (Econômico)",
+        categoria: "Gastronomia",
+        bairro: "Centro / Próximo ao Calçadão",
+        coords: [-21.2098, -50.4352],
+        preco: "R$ 22 a R$ 40 / pessoa",
+        valorMedio: 31,
+        resumo: "Comida caseira farta, pratos feitos e buffets por quilo com ótimo custo-benefício.",
+        descricao: "Alternativas acessíveis e muito saborosas na região central para quem quer almoçar bem gastando pouco durante o passeio ou trabalho.",
+        dica: "Chegue antes das 12h15 para encontrar o buffet mais variado e evitar filas.",
+        endereco: "Região Central (ruas próximas ao Calçadão), Araçatuba - SP",
+        horario: "Seg a Sáb, 11h às 14h30"
+      },
+      {
+        id: "teatro-fernando-torres",
+        nome: "Teatro Municipal Dr. Fernando Torres",
+        categoria: "Cultura e História",
+        bairro: "Vila Mendonça",
+        coords: [-21.2145, -50.4389],
+        preco: "Gratuito a R$ 80 (conforme evento)",
+        valorMedio: 40,
+        resumo: "Principal palco cultural da cidade, com peças teatrais, shows, dança e apresentações locais.",
+        descricao: "Espaço cultural de referência que recebe espetáculos nacionais, mostras estudantis, concertos e eventos artísticos ao longo de todo o ano.",
+        dica: "Confira a programação semanal antes de ir, pois há eventos gratuitos e apresentações especiais nos fins de semana.",
+        endereco: "Av. Brasília, 700 - Vila Mendonça, Araçatuba - SP",
+        horario: "Ter a Dom, 09h às 18h (e dias de espetáculo)"
+      },
+      {
+        id: "parque-tiete",
+        nome: "Parque do Rio Tietê / Orla & Lazer",
+        categoria: "Parques e Natureza",
+        bairro: "Zona Norte / Rio Tietê",
+        coords: [-21.1535, -50.4421],
+        preco: "Gratuito",
+        valorMedio: 0,
+        resumo: "Contato com a paisagem ribeirinha e o tradicional rio que marca a história da região.",
+        descricao: "Área voltada à contemplação da natureza, passeios tranquilos e conexão com a história fluvial do noroeste paulista.",
+        dica: "Ótimo para levar binóculo ou câmera e apreciar a tranquilidade longe do agito central.",
+        endereco: "Estrada Municipal / Região do Rio Tietê, Araçatuba - SP",
+        horario: "Todos os dias, 06h às 18h"
+      },
+      {
+        id: "praca-getulio-vargas",
+        nome: "Praça Getúlio Vargas",
+        categoria: "Cultura e História",
+        bairro: "Centro / Vila Mendonça",
+        coords: [-21.2119, -50.4364],
+        preco: "Gratuito",
+        valorMedio: 0,
+        resumo: "Praça arborizada com clima tranquilo, ideal para pausas rápidas e caminhadas leves.",
+        descricao: "Espaço urbano clássico que reúne sombra de árvores antigas, bancos e acesso fácil a ruas residenciais e comerciais tradicionais.",
+        dica: "Combine com um café ou lanche nas proximidades no fim da tarde.",
+        endereco: "Praça Getúlio Vargas - Centro, Araçatuba - SP",
+        horario: "Aberto 24h"
+      },
+      {
+        id: "cafes-padarias-artesanais",
+        nome: "Cafés, Docerias & Padarias Artesanais",
+        categoria: "Gastronomia",
+        bairro: "Vila Mendonça e Centro",
+        coords: [-21.2132, -50.4315],
+        preco: "R$ 18 a R$ 48 / pessoa",
+        valorMedio: 33,
+        resumo: "Cafés especiais, pães de fermentação natural, salgados assados e doces para o café da manhã ou lanche.",
+        descricao: "Ótimas paradas para começar o dia com calma, trabalhar fora de casa ou fazer um lanche caprichado entre os passeios.",
+        dica: "Peça um café coado ou espresso acompanhado de quitutes da casa no meio da manhã ou da tarde.",
+        endereco: "Vila Mendonça e Região Central, Araçatuba - SP",
+        horario: "Todos os dias, 07h às 20h"
+      },
+      {
+        id: "pizzarias-hamburguerias",
+        nome: "Pizzarias & Hamburguerias Artesanais",
+        categoria: "Gastronomia",
+        bairro: "Jardim Nova Yorque e Av. Brasília",
+        coords: [-21.2225, -50.4258],
+        preco: "R$ 45 a R$ 95 / pessoa",
+        valorMedio: 70,
+        resumo: "Pizzas de massa leve e burgers artesanais suculentos, perfeitos para grupos e família.",
+        descricao: "Opções muito procuradas à noite em Araçatuba, com ambientes descontraídos, porções variadas e cartas de bebidas completas.",
+        dica: "Ótima pedida após um dia de compras ou passeio pelos parques quando bate a fome no jantar.",
+        endereco: "Jardim Nova Yorque e Av. Brasília, Araçatuba - SP",
+        horario: "Ter a Dom, 18h às 23h30"
+      },
+      {
+        id: "rodizio-carnes-nobre",
+        nome: "Churrascaria Rodízio & Parrilla",
+        categoria: "Gastronomia",
+        bairro: "Av. Brasília",
+        coords: [-21.2209, -50.4264],
+        preco: "R$ 95 a R$ 165 / pessoa",
+        valorMedio: 130,
+        resumo: "Cortes bovinos no fogo, buffet variado, saladas e sobremesas para refeições completas.",
+        descricao: "Tradicional para almoços de domingo ou jantares especiais, unindo a cultura pecuária da região a acompanhamentos quentes e frios.",
+        dica: "Vá com fome e reserve espaço para as opções de sobremesa da casa.",
+        endereco: "Av. Brasília, 1450 - Jardim Nova Yorque, Araçatuba - SP",
+        horario: "Todos os dias, 11h30-15h30 e 18h30-23h30"
+      },
+      {
+        id: "restaurante-japones",
+        nome: "Restaurantes Japoneses & Sushi Bars",
+        categoria: "Gastronomia",
+        bairro: "Vila Mendonça e Av. Brasília",
+        coords: [-21.2178, -50.4294],
+        preco: "R$ 85 a R$ 160 / pessoa",
+        valorMedio: 122,
+        resumo: "Rodízio japonês, combinados frescos, temakis e pratos quentes em ambiente moderno.",
+        descricao: "Excelente alternativa para quem busca variedade de sushis, sashimis, hot rolls e pratos orientais à noite.",
+        dica: "Ótima opção para grupos de amigos e casais que gostam de pedir pratos variados para compartilhar.",
+        endereco: "Vila Mendonça / Av. Brasília, Araçatuba - SP",
+        horario: "Ter a Dom, 18h30 às 23h30"
+      },
+      {
+        id: "restaurante-executivo-almoco",
+        nome: "Restaurantes Executivos & Pratos à la Carte",
+        categoria: "Gastronomia",
+        bairro: "Vila Mendonça",
+        coords: [-21.2151, -50.4348],
+        preco: "R$ 42 a R$ 78 / pessoa",
+        valorMedio: 60,
+        resumo: "Pratos executivos bem montados, grelhados, massas e saladas no horário de almoço.",
+        descricao: "Perfeitos para quem quer uma refeição caprichada durante o dia, com serviço rápido e ambiente agradável.",
+        dica: "Ótimos para dias de passeio pelo centro ou compromissos na região da Vila Mendonça.",
+        endereco: "Vila Mendonça, Araçatuba - SP",
+        horario: "Seg a Sáb, 11h às 15h"
+      },
+      {
+        id: "lanchonetes-espetinhos-noite",
+        nome: "Espetinhos, Lanches & Food Parks",
+        categoria: "Gastronomia",
+        bairro: "Jardim TV / Zona Leste",
+        coords: [-21.2138, -50.4152],
+        preco: "R$ 25 a R$ 55 / pessoa",
+        valorMedio: 40,
+        resumo: "Espetinhos na brasa, lanches caprichados, porções e clima descontraído ao ar livre.",
+        descricao: "Ponto informal e animado para comer bem gastando pouco, ideal para sair em turma no fim da tarde ou à noite.",
+        dica: "Peça espetinhos variados com mandioca, vinagrete e farofa para acompanhar.",
+        endereco: "Região do Jardim TV, Araçatuba - SP",
+        horario: "Ter a Dom, 18h às 23h"
+      },
+      {
+        id: "gelaterias-acai-sobremesas",
+        nome: "Gelaterias, Sorveterias & Açaí",
+        categoria: "Gastronomia",
+        bairro: "Av. Brasília e Centro",
+        coords: [-21.2194, -50.4281],
+        preco: "R$ 16 a R$ 40 / pessoa",
+        valorMedio: 28,
+        resumo: "Gelatos artesanais, sorvetes clássicos e tigelas de açaí para refrescar o calor.",
+        descricao: "Parada indispensável no clima quente do interior paulista, seja depois do almoço ou após caminhar nos parques.",
+        dica: "Experimente sabores frutados da estação ou combinações clássicas com chocolate e castanhas.",
+        endereco: "Av. Brasília e Centro, Araçatuba - SP",
+        horario: "Todos os dias, 12h às 22h30"
+      },
+      {
+        id: "parque-tiete-prainha",
+        nome: "Prainha & Área de Lazer do Rio Tietê",
+        categoria: "Parques e Natureza",
+        bairro: "Zona Norte / Rio Tietê",
+        coords: [-21.1485, -50.4495],
+        preco: "Gratuito a R$ 20 (conforme acesso)",
+        valorMedio: 10,
+        resumo: "Vista ampla do Rio Tietê, clima ribeirinho e espaço para descanso ao ar livre.",
+        descricao: "Local procurado para curtir a paisagem fluvial, pescar com responsabilidade ou passar horas tranquilas longe do centro.",
+        dica: "Leve protetor solar, repelente e água; evite horários de sol mais forte sem sombra.",
+        endereco: "Margens do Rio Tietê - Zona Norte, Araçatuba - SP",
+        horario: "Sáb, Dom e feriados, 08h às 18h"
+      },
+      {
+        id: "praca-da-bandeira",
+        nome: "Praça da Bandeira & Entorno Histórico",
+        categoria: "Cultura e História",
+        bairro: "Centro",
+        coords: [-21.2081, -50.4359],
+        preco: "Gratuito",
+        valorMedio: 0,
+        resumo: "Espaço urbano central com árvores, bancos e fácil conexão com ruas históricas.",
+        descricao: "Parte do circuito central de praças e vias antigas de Araçatuba, ideal para caminhadas curtas a pé.",
+        dica: "Fácil de encaixar no mesmo passeio da Praça João Pessoa e do Calçadão.",
+        endereco: "Praça da Bandeira - Centro, Araçatuba - SP",
+        horario: "Aberto 24h"
+      },
+      {
+        id: "biblioteca-centro-cultural",
+        nome: "Centro Cultural & Biblioteca Pública",
+        categoria: "Cultura e História",
+        bairro: "Centro / Vila Mendonça",
+        coords: [-21.2124, -50.4341],
+        preco: "Gratuito",
+        valorMedio: 0,
+        resumo: "Espaço de leitura, exposições, oficinas culturais e incentivo à arte local.",
+        descricao: "Ambiente calmo e cultural que promove atividades literárias, mostras artísticas e encontros comunitários na cidade.",
+        dica: "Ótimo lugar para uma pausa silenciosa no meio da tarde.",
+        endereco: "Região Central, Araçatuba - SP",
+        horario: "Seg a Sex, 08h às 17h"
+      },
+      {
+        id: "complexo-esportivo-lazer",
+        nome: "Complexo Esportivo & Pistas de Caminhada",
+        categoria: "Compras e Lazer",
+        bairro: "Jardim Panorama / Zona Leste",
+        coords: [-21.2285, -50.4125],
+        preco: "Gratuito",
+        valorMedio: 0,
+        resumo: "Espaço amplo para corrida, caminhada, alongamento e atividades esportivas ao ar livre.",
+        descricao: "Muito utilizado por moradores para treinos diários, caminhadas em grupo e lazer saudável no fim do dia.",
+        dica: "Vá no início da manhã ou após as 17h30 para aproveitar temperaturas mais amenas.",
+        endereco: "Jardim Panorama, Araçatuba - SP",
+        horario: "Todos os dias, 05h30 às 22h"
+      },
+      {
+        id: "feira-noturna-gastronomia",
+        nome: "Feira Noturna de Rua & Pastel de Feira",
+        categoria: "Gastronomia",
+        bairro: "Bairros / Rotativa",
+        coords: [-21.2158, -50.4212],
+        preco: "R$ 15 a R$ 35 / pessoa",
+        valorMedio: 25,
+        resumo: "Pastel sequinho na hora, caldo de cana gelado e clima típico de bairro no interior.",
+        descricao: "Tradição querida do dia a dia paulista, perfeita para um lanche rápido, saboroso e econômico no fim da tarde.",
+        dica: "Peça pastel de carne ou queijo com caldo de cana bem gelado.",
+        endereco: "Ruas de bairro em Araçatuba - SP",
+        horario: "Qua a Sex, 17h30 às 22h"
+      },
+      {
+        id: "restaurante-massas-cantina",
+        nome: "Cantina Italiana & Massas Artesanais",
+        categoria: "Gastronomia",
+        bairro: "Vila Mendonça",
+        coords: [-21.2169, -50.4368],
+        preco: "R$ 55 a R$ 115 / pessoa",
+        valorMedio: 85,
+        resumo: "Massas frescas, molhos encorpados, lasanhas e pratos clássicos para jantar.",
+        descricao: "Boa escolha para quem busca comida reconfortante, pratos fartos e clima acolhedor à noite.",
+        dica: "Ideal para jantares em família ou com quem gosta de massas bem temperadas.",
+        endereco: "Vila Mendonça, Araçatuba - SP",
+        horario: "Ter a Dom, 19h às 23h"
+      },
+      {
+        id: "area-lazer-zona-sul",
+        nome: "Bosque & Área Verde da Zona Sul",
+        categoria: "Parques e Natureza",
+        bairro: "Zona Sul",
+        coords: [-21.2395, -50.4265],
+        preco: "Gratuito",
+        valorMedio: 0,
+        resumo: "Área arborizada na região sul para respirar ar puro, caminhar e relaxar.",
+        descricao: "Espaço verde que complementa o lazer ao ar livre na zona sul da cidade, próximo a regiões residenciais e de compras.",
+        dica: "Ótimo para combinar com um passeio até o Shopping Praça Nova nas proximidades.",
+        endereco: "Zona Sul, Araçatuba - SP",
+        horario: "Todos os dias, 06h às 19h"
+      }
+    ];
+
+    const ROTEIROS_SUGERIDOS = [
+      {
+        id: "um-dia",
+        titulo: "Um Dia em Araçatuba",
+        subtitulo: "Manhã, Tarde e Noite",
+        descricao: "O equilíbrio perfeito para quem visita a cidade pela primeira vez: natureza de manhã, história à tarde e boa comida à noite.",
+        cor: "from-esmeralda-escuro to-esmeralda",
+        ids: ["parque-fazenda", "praca-rui-barbosa", "catedral-aparecida", "lagoa-miguelao", "av-brasilia-gastronomia"]
+      },
+      {
+        id: "natureza-lazer",
+        titulo: "Natureza & Lazer",
+        subtitulo: "Ar livre e descanso",
+        descricao: "Ideal para famílias e casais que querem aproveitar o verde, caminhar sem pressa e curtir o fim de tarde.",
+        cor: "from-emerald-700 to-teal-600",
+        ids: ["parque-baguacu", "hot-planet-thermas", "parque-fazenda", "lagoa-miguelao"]
+      },
+      {
+        id: "gastro-compras",
+        titulo: "Tour Gastronômico & Compras",
+        subtitulo: "Sabores e passeios",
+        descricao: "Conheça o centro comercial, os shoppings climatizados e os melhores sabores de Araçatuba.",
+        cor: "from-terracota-ambar to-terracota",
+        ids: ["calcadao-marechal-deodoro", "aracatuba-shopping", "shopping-praca-nova", "churrascarias-sorveterias", "av-brasilia-gastronomia"]
+      }
+    ];
+
+    // Estado da aplicação
+    let categoriaAtiva = "Todos";
+    let faixaPrecoAtiva = "Todos";
+    let termoBusca = "";
+    let atracaoAbertaId = null;
+    let meuRoteiro = carregarRoteiroStorage();
+    let periodosRoteiro = carregarPeriodosStorage();
+    let abaRoteiroAtiva = "dia"; // "dia" ou "criar"
+    let buscaMontador = "";
+    let periodoPadraoNovoItem = "Manhã";
+    let ordenacaoPorDistancia = false;
+    let coordsUsuario = null;
+    let marcadorUsuario = null;
+    let timerToast = null;
+
+    // Variáveis do Mapa (Leaflet)
+    let mapa = null;
+    let camadaRuas = null;
+    let camadaSatelite = null;
+    let camadaRotulos = null;
+    let grupoMarcadores = null;
+    const marcadoresPorId = {};
+    const CENTRO_ARACATUBA = [-21.2089, -50.4328];
+
+    function carregarRoteiroStorage() {
+      try {
+        const salvo = localStorage.getItem(STORAGE_KEY);
+        if (!salvo) return [];
+        const parsed = JSON.parse(salvo);
+        return Array.isArray(parsed) ? parsed.filter(id => ATRACOES.some(a => a.id === id)) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function carregarPeriodosStorage() {
+      try {
+        const salvo = localStorage.getItem(STORAGE_PERIODOS_KEY);
+        if (!salvo) return {};
+        const parsed = JSON.parse(salvo);
+        return parsed && typeof parsed === "object" ? parsed : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function salvarPeriodosStorage() {
+      try {
+        localStorage.setItem(STORAGE_PERIODOS_KEY, JSON.stringify(periodosRoteiro));
+      } catch (e) {
+        // Ignora caso o navegador bloqueie storage
+      }
+    }
+
+    function sugerirPeriodoPorCategoria(atracao) {
+      if (periodosRoteiro[atracao.id]) return periodosRoteiro[atracao.id];
+      if (atracao.id === "lagoa-miguelao") return "Tarde";
+      if (atracao.categoria === "Gastronomia" && atracao.horario.toLowerCase().includes("18h")) return "Noite";
+      if (atracao.categoria === "Gastronomia" && atracao.horario.toLowerCase().includes("17h")) return "Noite";
+      if (atracao.categoria === "Parques e Natureza") return "Manhã";
+      if (atracao.categoria === "Cultura e História") return "Tarde";
+      return "Tarde";
+    }
+
+    // Elementos do DOM (Busca, Filtros e Grade)
+    const elFiltros = document.getElementById("filtrosCategorias");
+    const elFiltroPreco = document.getElementById("filtroFaixaPreco");
+    const elBtnPertoDeMim = document.getElementById("btnPertoDeMim");
+    const elGrade = document.getElementById("gradeAtracoes");
+    const elResumo = document.getElementById("resumoResultados");
+    const elEstadoVazio = document.getElementById("estadoVazio");
+    const elBusca = document.getElementById("campoBusca");
+    const elBtnLimparBusca = document.getElementById("btnLimparBusca");
+    const elDropdownBusca = document.getElementById("resultadosBuscaDropdown");
+    const elBtnResetarFiltros = document.getElementById("btnResetarFiltros");
+    const elGradeRoteiros = document.getElementById("gradeRoteiros");
+
+    // Modal
+    const elModal = document.getElementById("modalDetalhes");
+    const elModalBackdrop = document.getElementById("modalBackdrop");
+    const elBtnFecharModal = document.getElementById("btnFecharModal");
+    const elModalTopo = document.getElementById("modalTopo");
+    const elModalCategoria = document.getElementById("modalCategoria");
+    const elModalTitulo = document.getElementById("modalTitulo");
+    const elModalBairro = document.getElementById("modalBairro");
+    const elModalDescricao = document.getElementById("modalDescricao");
+    const elModalDica = document.getElementById("modalDica");
+    const elModalPreco = document.getElementById("modalPreco");
+    const elModalHorario = document.getElementById("modalHorario");
+    const elModalEndereco = document.getElementById("modalEndereco");
+    const elBtnCopiarEndereco = document.getElementById("btnCopiarEndereco");
+    const elTextoCopiarEndereco = document.getElementById("textoCopiarEndereco");
+    const elBtnRotaGoogleMaps = document.getElementById("btnRotaGoogleMaps");
+    const elBtnGoogleMaps = document.getElementById("btnGoogleMaps");
+    const elBtnToggleRoteiroModal = document.getElementById("btnToggleRoteiroModal");
+
+    // Drawer Roteiro, Toast e Controles do Mapa
+    const elDrawer = document.getElementById("drawerRoteiro");
+    const elDrawerBackdrop = document.getElementById("drawerBackdrop");
+    const elBtnAbrirRoteiro = document.getElementById("btnAbrirRoteiro");
+    const elBtnCriarRoteiroDia = document.getElementById("btnCriarRoteiroDia");
+    const elBtnFecharDrawer = document.getElementById("btnFecharDrawer");
+    const elAbaVerDia = document.getElementById("abaVerDia");
+    const elAbaCriarRoteiro = document.getElementById("abaCriarRoteiro");
+    const elResumoParadasDia = document.getElementById("resumoParadasDia");
+    const elResumoMediaPrecoDia = document.getElementById("resumoMediaPrecoDia");
+    const elResumoPeriodosDia = document.getElementById("resumoPeriodosDia");
+    const elContadorRoteiro = document.getElementById("contadorRoteiro");
+    const elContadorDrawer = document.getElementById("contadorDrawer");
+    const elListaDrawer = document.getElementById("listaRoteiroDrawer");
+    const elBtnCopiarRoteiro = document.getElementById("btnCopiarRoteiro");
+    const elTextoCopiarRoteiro = document.getElementById("textoCopiarRoteiro");
+    const elBtnCompartilharWhatsApp = document.getElementById("btnCompartilharWhatsApp");
+    const elBtnLimparRoteiro = document.getElementById("btnLimparRoteiro");
+    const elToast = document.getElementById("toast");
+
+    const elBtnMapaRuas = document.getElementById("btnMapaRuas");
+    const elBtnMapaSatelite = document.getElementById("btnMapaSatelite");
+    const elBtnCentralizarMapa = document.getElementById("btnCentralizarMapa");
+
+    // Clima em graus Celsius
+    const elClimaIcone = document.getElementById("climaIcone");
+    const elClimaTemp = document.getElementById("climaTemp");
+    const elClimaMinMax = document.getElementById("climaMinMax");
+    const elClimaDescricao = document.getElementById("climaDescricao");
+
+    function interpretarCodigoClima(code) {
+      if (code === 0) return { icone: "☀️", texto: "Céu limpo e ensolarado" };
+      if (code === 1 || code === 2) return { icone: "🌤️", texto: "Parcialmente nublado" };
+      if (code === 3) return { icone: "☁️", texto: "Nublado" };
+      if (code === 45 || code === 48) return { icone: "🌫️", texto: "Neblina" };
+      if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return { icone: "🌦️", texto: "Chuva / Pancadas" };
+      if (code >= 95) return { icone: "⛈️", texto: "Trovoadas" };
+      return { icone: "🌡️", texto: "Clima agradável" };
+    }
+
+    async function carregarPrevisaoTempo() {
+      if (!elClimaTemp) return;
+      try {
+        const url = "https://api.open-meteo.com/v1/forecast?latitude=-21.2089&longitude=-50.4328&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=America%2FSao_Paulo";
+        const resp = await fetch(url);
+        if (!resp.ok) throw new Error("Falha ao buscar previsão");
+        const dados = await resp.json();
+
+        const tempAtual = Math.round(dados.current.temperature_2m);
+        const codigo = dados.current.weather_code;
+        const maxHoje = Math.round(dados.daily.temperature_2m_max[0]);
+        const minHoje = Math.round(dados.daily.temperature_2m_min[0]);
+        const info = interpretarCodigoClima(codigo);
+
+        elClimaIcone.textContent = info.icone;
+        elClimaTemp.textContent = `${tempAtual}°C`;
+        elClimaMinMax.textContent = `Mín ${minHoje}° / Máx ${maxHoje}°`;
+        elClimaDescricao.textContent = info.texto;
+      } catch (e) {
+        elClimaIcone.textContent = "☀️";
+        elClimaTemp.textContent = "30°C";
+        elClimaMinMax.textContent = "Mín 22° / Máx 34°";
+        elClimaDescricao.textContent = "Araçatuba • Calor típico";
+      }
+    }
+
+    function renderizarFiltros() {
+      if (!elFiltros) return;
+      elFiltros.innerHTML = CATEGORIAS.map(cat => {
+        const ativa = categoriaAtiva === cat;
+        const estilo = ESTILO_CATEGORIA[cat];
+        const iconeHtml = estilo ? `<span class="mr-1">${estilo.icone}</span>` : "";
+        return `
+          <button type="button" data-categoria="${cat}"
+            class="px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer border ${
+              ativa
+                ? "bg-white text-esmeralda-escuro border-white shadow-xs"
+                : "bg-white/15 text-white border-white/25 hover:bg-white/25"
+            }">
+            ${iconeHtml}${cat}
+          </button>
+        `;
+      }).join("");
+
+      elFiltros.querySelectorAll("button[data-categoria]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          categoriaAtiva = btn.getAttribute("data-categoria");
+          renderizarFiltros();
+          renderizarAtracoes();
+        });
+      });
+    }
+
+    function bateFaixaPreco(item) {
+      const val = typeof item.valorMedio === "number" ? item.valorMedio : 0;
+      if (faixaPrecoAtiva === "Todos") return true;
+      if (faixaPrecoAtiva === "Gratuito") return val === 0;
+      if (faixaPrecoAtiva === "Economico") return val > 0 && val <= 45;
+      if (faixaPrecoAtiva === "Moderado") return val > 45 && val <= 110;
+      if (faixaPrecoAtiva === "Alto") return val > 110;
+      return true;
+    }
+
+    function calcularDistanciaKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const toRad = (deg) => (deg * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+        Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return R * c;
+    }
+
+    function formatarDistancia(km) {
+      if (typeof km !== "number" || Number.isNaN(km)) return "";
+      if (km < 1) return `${Math.round(km * 1000)} m`;
+      return `${km.toFixed(1).replace(".", ",")} km`;
+    }
+
+    function atualizarMarcadorUsuarioNoMapa() {
+      if (!mapa || !coordsUsuario) return;
+      if (marcadorUsuario) {
+        mapa.removeLayer(marcadorUsuario);
+      }
+      const iconeUser = L.divIcon({
+        className: "pino-usuario",
+        html: `<div style="width:18px;height:18px;border-radius:50%;background:#2563EB;border:3px solid #fff;box-shadow:0 0 0 4px rgba(37,99,235,0.28);"></div>`,
+        iconSize: [18, 18],
+        iconAnchor: [9, 9]
+      });
+      marcadorUsuario = L.marker([coordsUsuario.lat, coordsUsuario.lng], { icon: iconeUser })
+        .addTo(mapa)
+        .bindPopup("<strong>📍 Você está aqui</strong>");
+    }
+
+    function ativarPertoDeMim() {
+      if (ordenacaoPorDistancia && coordsUsuario) {
+        ordenacaoPorDistancia = false;
+        elBtnPertoDeMim.className = "bg-amber-200 hover:bg-amber-100 text-stone-900 text-[11px] sm:text-xs font-bold px-2.5 py-1.5 rounded-full border border-white/80 shadow-xs transition cursor-pointer shrink-0";
+        renderizarAtracoes();
+        mostrarToast("Ordenação por proximidade desativada.");
+        return;
+      }
+
+      if (!navigator.geolocation) {
+        mostrarToast("Seu navegador não suporta localização.");
+        return;
+      }
+
+      mostrarToast("Buscando sua localização...");
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          coordsUsuario = {
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude
+          };
+          ordenacaoPorDistancia = true;
+          elBtnPertoDeMim.className = "bg-terracota text-white text-[11px] sm:text-xs font-bold px-2.5 py-1.5 rounded-full border border-white shadow-xs transition cursor-pointer shrink-0";
+          atualizarMarcadorUsuarioNoMapa();
+          renderizarAtracoes();
+          if (mapa) {
+            mapa.setView([coordsUsuario.lat, coordsUsuario.lng], 13, { animate: true });
+          }
+          mostrarToast("Mostrando opções mais perto de você!");
+        },
+        () => {
+          mostrarToast("Não foi possível acessar sua localização. Verifique a permissão do GPS.");
+        },
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    }
+
+    function criarIconePino(corHex, icone) {
+      return L.divIcon({
+        className: "pino-customizado",
+        html: `
+          <div style="
+            width:32px;height:32px;border-radius:50% 50% 50% 0;
+            background:${corHex};transform:rotate(-45deg);
+            display:flex;align-items:center;justify-content:center;
+            border:2px solid #fff;box-shadow:0 4px 10px rgba(0,0,0,0.3);
+          ">
+            <span style="transform:rotate(45deg);font-size:14px;line-height:1;">${icone}</span>
+          </div>
+        `,
+        iconSize: [32, 32],
+        iconAnchor: [16, 32],
+        popupAnchor: [0, -28]
+      });
+    }
+
+    function inicializarMapa() {
+      const containerMapa = document.getElementById("mapaAracatuba");
+      if (!containerMapa || typeof L === "undefined") return;
+
+      mapa = L.map("mapaAracatuba", {
+        center: CENTRO_ARACATUBA,
+        zoom: 13
+      });
+
+      camadaRuas = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+        maxZoom: 19,
+        attribution: "&copy; Esri"
+      });
+
+      camadaSatelite = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+        maxZoom: 19,
+        attribution: "&copy; Esri"
+      });
+
+      camadaRotulos = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", {
+        maxZoom: 19,
+        attribution: "&copy; Esri"
+      });
+
+      // Inicia em Satélite com nomes de ruas e bairros por cima
+      camadaSatelite.addTo(mapa);
+      camadaRotulos.addTo(mapa);
+
+      grupoMarcadores = L.layerGroup().addTo(mapa);
+
+      setTimeout(() => {
+        if (mapa) mapa.invalidateSize();
+      }, 150);
+    }
+
+    function atualizarMarcadoresMapa(lista) {
+      if (!mapa || !grupoMarcadores) return;
+      grupoMarcadores.clearLayers();
+      Object.keys(marcadoresPorId).forEach(k => delete marcadoresPorId[k]);
+
+      const limites = [];
+      lista.forEach(item => {
+        if (!item.coords) return;
+        const estilo = ESTILO_CATEGORIA[item.categoria];
+        const marker = L.marker(item.coords, {
+          icon: criarIconePino(estilo.corHex, estilo.icone)
+        });
+
+        marker.bindPopup(`
+          <div style="min-width:225px;max-width:260px;">
+            <div style="font-size:11px;font-weight:700;color:${estilo.corHex};margin-bottom:2px;">${estilo.icone} ${item.categoria} • ${item.bairro}</div>
+            <div style="font-size:14px;font-weight:800;color:#1C1917;line-height:1.25;margin-bottom:6px;">${item.nome}</div>
+            <div style="background:#FAF7F2;border:1px solid #E7E5E4;border-radius:10px;padding:7px 9px;margin-bottom:8px;font-size:11px;line-height:1.45;">
+              <div style="font-weight:700;color:#065F46;">💰 Preço médio: ${item.preco}</div>
+              <div style="font-weight:700;color:#92400E;margin-top:2px;">🕒 Horário: ${item.horario}</div>
+            </div>
+            <div style="font-size:12px;color:#57534E;margin-bottom:9px;">${item.resumo}</div>
+            <div style="display:flex;gap:6px;">
+              <a href="${linkRotaMaps(item)}" target="_blank" rel="noopener noreferrer"
+                style="flex:1;text-align:center;padding:7px 8px;border-radius:10px;background:#EA580C;color:#fff;font-size:11px;font-weight:700;text-decoration:none;">
+                🧭 Rota Maps
+              </a>
+              <button type="button" onclick="abrirModal('${item.id}')"
+                style="flex:1;padding:7px 8px;border-radius:10px;background:#0F766E;color:#fff;font-size:11px;font-weight:700;border:none;cursor:pointer;">
+                + Detalhes
+              </button>
+            </div>
+          </div>
+        `);
+
+        marcadoresPorId[item.id] = marker;
+        grupoMarcadores.addLayer(marker);
+        limites.push(item.coords);
+      });
+
+      if (limites.length === 1) {
+        mapa.setView(limites[0], 16);
+      } else if (limites.length > 1) {
+        mapa.fitBounds(limites, { padding: [35, 35], maxZoom: 14 });
+      }
+    }
+
+    function focarAtracaoNoMapa(id) {
+      const atracao = ATRACOES.find(a => a.id === id);
+      if (!atracao || !mapa || !atracao.coords) return;
+      mapa.setView(atracao.coords, 17, { animate: true });
+      const marker = marcadoresPorId[id];
+      if (marker) {
+        setTimeout(() => marker.openPopup(), 220);
+      }
+    }
+
+    function salvarRoteiroStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(meuRoteiro));
+      } catch (e) {
+        // Ignora caso o navegador bloqueie storage
+      }
+    }
+
+    function mostrarToast(mensagem) {
+      elToast.textContent = mensagem;
+      elToast.classList.remove("hidden");
+      clearTimeout(timerToast);
+      timerToast = setTimeout(() => {
+        elToast.classList.add("hidden");
+      }, 2400);
+    }
+
+    function copiarTexto(texto, callbackSucesso) {
+      try {
+        const textarea = document.createElement("textarea");
+        textarea.value = texto;
+        textarea.setAttribute("readonly", "");
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand("copy");
+        document.body.removeChild(textarea);
+        if (callbackSucesso) callbackSucesso();
+      } catch (e) {
+        mostrarToast("Não foi possível copiar automaticamente.");
+      }
+    }
+
+    function normalizarTexto(texto) {
+      return texto
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "");
+    }
+
+    function linkMaps(atracao) {
+      return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(atracao.nome + ", " + atracao.endereco)}`;
+    }
+
+    function linkRotaMaps(atracao) {
+      const destino = atracao.coords ? `${atracao.coords[0]},${atracao.coords[1]}` : encodeURIComponent(atracao.nome + ", " + atracao.endereco);
+      return `https://www.google.com/maps/dir/?api=1&destination=${destino}&travelmode=driving`;
+    }
+
+    // Renderizar cards compactos na barra lateral
+    function renderizarAtracoes() {
+      const buscaNorm = normalizarTexto(termoBusca.trim());
+      let filtradas = ATRACOES.filter(item => {
+        const bateCategoria = categoriaAtiva === "Todos" || item.categoria === categoriaAtiva;
+        if (!bateCategoria) return false;
+        if (!bateFaixaPreco(item)) return false;
+        if (!buscaNorm) return true;
+        const alvo = normalizarTexto(`${item.nome} ${item.bairro} ${item.resumo} ${item.descricao} ${item.categoria} ${item.preco}`);
+        return alvo.includes(buscaNorm);
+      }).map(item => {
+        let distanciaKm = null;
+        if (coordsUsuario && item.coords) {
+          distanciaKm = calcularDistanciaKm(coordsUsuario.lat, coordsUsuario.lng, item.coords[0], item.coords[1]);
+        }
+        return { ...item, distanciaKm };
+      });
+
+      if (ordenacaoPorDistancia && coordsUsuario) {
+        filtradas.sort((a, b) => (a.distanciaKm ?? 999999) - (b.distanciaKm ?? 999999));
+      }
+
+      renderizarDropdownBusca(buscaNorm);
+      elResumo.textContent = `${filtradas.length} ${filtradas.length === 1 ? "atração" : "atrações"}`;
+      atualizarMarcadoresMapa(filtradas);
+
+      if (filtradas.length === 0) {
+        elGrade.innerHTML = "";
+        elEstadoVazio.classList.remove("hidden");
+        return;
+      }
+
+      elEstadoVazio.classList.add("hidden");
+
+      elGrade.innerHTML = filtradas.map(item => {
+        const estilo = ESTILO_CATEGORIA[item.categoria];
+        const noRoteiro = meuRoteiro.includes(item.id);
+        const distTexto = item.distanciaKm !== null ? ` • 📍 ${formatarDistancia(item.distanciaKm)}` : "";
+        return `
+          <article data-id="${item.id}"
+            class="card-hover animar-entrada bg-white rounded-2xl border border-stone-200/90 p-3.5 cursor-pointer group">
+            <div class="flex items-start justify-between gap-2 mb-1.5">
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${estilo.badge}">
+                <span>${estilo.icone}</span>
+                <span>${item.categoria}</span>
+              </span>
+              <button type="button" data-quick-toggle="${item.id}"
+                class="px-2 py-0.5 rounded-lg text-[11px] font-semibold border transition cursor-pointer shrink-0 ${
+                  noRoteiro
+                    ? "bg-esmeralda/10 text-esmeralda-escuro border-esmeralda/30 hover:bg-red-50 hover:text-red-700 hover:border-red-200"
+                    : "bg-stone-50 text-stone-700 border-stone-200 hover:bg-esmeralda hover:text-white hover:border-esmeralda"
+                }">
+                ${noRoteiro ? "✓ Roteiro" : "+ Roteiro"}
+              </button>
+            </div>
+            <h3 class="text-sm font-extrabold text-stone-900 group-hover:text-esmeralda transition leading-snug">
+              ${item.nome}
+            </h3>
+            <p class="text-[11px] text-stone-500 mt-0.5">${item.bairro}${distTexto}</p>
+            <div class="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 mt-1.5 text-[11px] font-medium text-stone-700">
+              <span class="text-esmeralda-escuro">💰 ${item.preco}</span>
+              <span class="text-amber-700">🕒 ${item.horario}</span>
+            </div>
+            <p class="text-xs text-stone-600 leading-relaxed mt-1.5 line-clamp-2">
+              ${item.resumo}
+            </p>
+          </article>
+        `;
+      }).join("");
+
+      elGrade.querySelectorAll("article").forEach(card => {
+        card.addEventListener("click", (e) => {
+          const btnQuick = e.target.closest("[data-quick-toggle]");
+          if (btnQuick) {
+            e.stopPropagation();
+            alternarNoRoteiro(btnQuick.getAttribute("data-quick-toggle"));
+            return;
+          }
+          const id = card.getAttribute("data-id");
+          focarAtracaoNoMapa(id);
+        });
+      });
+    }
+
+    // Renderizar roteiros sugeridos compactos
+    function renderizarRoteirosSugeridos() {
+      elGradeRoteiros.innerHTML = ROTEIROS_SUGERIDOS.map(rot => {
+        return `
+          <div class="bg-white rounded-2xl border border-stone-200 p-3 flex items-center justify-between gap-2 shadow-xs">
+            <div class="min-w-0">
+              <h3 class="text-xs font-extrabold text-stone-900 truncate">${rot.titulo}</h3>
+              <p class="text-[11px] text-stone-500 truncate">${rot.ids.length} paradas • ${rot.subtitulo}</p>
+            </div>
+            <button type="button" data-carregar-roteiro="${rot.id}"
+              class="shrink-0 px-2.5 py-1.5 rounded-lg bg-esmeralda hover:bg-esmeralda-escuro text-white font-semibold text-[11px] transition cursor-pointer">
+              Carregar
+            </button>
+          </div>
+        `;
+      }).join("");
+
+      elGradeRoteiros.querySelectorAll("[data-carregar-roteiro]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const rot = ROTEIROS_SUGERIDOS.find(r => r.id === btn.getAttribute("data-carregar-roteiro"));
+          if (!rot) return;
+          meuRoteiro = [...rot.ids];
+          salvarRoteiroStorage();
+          atualizarContadoresERoteiro();
+          renderizarAtracoes();
+          abrirDrawer();
+          mostrarToast(`Roteiro "${rot.titulo}" carregado!`);
+        });
+      });
+    }
+
+    // Alternar item no roteiro
+    function alternarNoRoteiro(id, periodoForcado = null) {
+      const atracao = ATRACOES.find(a => a.id === id);
+      if (!atracao) return;
+
+      const idx = meuRoteiro.indexOf(id);
+      if (idx >= 0 && !periodoForcado) {
+        meuRoteiro.splice(idx, 1);
+        delete periodosRoteiro[id];
+        salvarPeriodosStorage();
+        mostrarToast(`"${atracao.nome}" removido do roteiro do dia.`);
+      } else {
+        if (idx < 0) meuRoteiro.push(id);
+        periodosRoteiro[id] = periodoForcado || periodoPadraoNovoItem || sugerirPeriodoPorCategoria(atracao);
+        salvarPeriodosStorage();
+        mostrarToast(`"${atracao.nome}" adicionado para ${periodosRoteiro[id]}!`);
+      }
+
+      salvarRoteiroStorage();
+      atualizarContadoresERoteiro();
+      renderizarAtracoes();
+      if (atracaoAbertaId === id) {
+        atualizarBotaoRoteiroModal(id);
+      }
+    }
+
+    function alterarPeriodoItem(id, novoPeriodo) {
+      if (!PERIODOS_DIA.includes(novoPeriodo)) return;
+      periodosRoteiro[id] = novoPeriodo;
+      salvarPeriodosStorage();
+      atualizarContadoresERoteiro();
+      mostrarToast(`Movido para ${novoPeriodo}`);
+    }
+
+    function moverParadaNoRoteiro(id, direcao) {
+      const idx = meuRoteiro.indexOf(id);
+      if (idx < 0) return;
+      const novoIdx = idx + direcao;
+      if (novoIdx < 0 || novoIdx >= meuRoteiro.length) return;
+      const temp = meuRoteiro[idx];
+      meuRoteiro[idx] = meuRoteiro[novoIdx];
+      meuRoteiro[novoIdx] = temp;
+      salvarRoteiroStorage();
+      atualizarContadoresERoteiro();
+    }
+
+    function atualizarEstiloAbasRoteiro() {
+      const ativaClass = "flex-1 py-2.5 px-3 rounded-t-xl text-xs font-extrabold border-b-2 border-esmeralda text-esmeralda-escuro bg-emerald-50/60 transition cursor-pointer";
+      const inativaClass = "flex-1 py-2.5 px-3 rounded-t-xl text-xs font-extrabold border-b-2 border-transparent text-stone-500 hover:text-stone-800 transition cursor-pointer";
+      if (abaRoteiroAtiva === "dia") {
+        elAbaVerDia.className = ativaClass;
+        elAbaCriarRoteiro.className = inativaClass;
+      } else {
+        elAbaVerDia.className = inativaClass;
+        elAbaCriarRoteiro.className = ativaClass;
+      }
+    }
+
+    function renderizarMontadorRoteiro() {
+      const buscaNorm = normalizarTexto(buscaMontador.trim());
+      const candidatas = ATRACOES.filter(item => {
+        if (!buscaNorm) return true;
+        return normalizarTexto(`${item.nome} ${item.bairro} ${item.categoria} ${item.preco}`).includes(buscaNorm);
+      });
+
+      const botoesPeriodo = PERIODOS_DIA.map(p => {
+        const sel = periodoPadraoNovoItem === p;
+        return `
+          <button type="button" data-periodo-padrao="${p}"
+            class="flex-1 py-1.5 px-2 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+              sel
+                ? "bg-esmeralda text-white border-esmeralda"
+                : "bg-white text-stone-700 border-stone-200 hover:border-esmeralda"
+            }">
+            ${ESTILO_PERIODO[p].icone} ${p}
+          </button>
+        `;
+      }).join("");
+
+      const listaCandidatasHtml = candidatas.map(item => {
+        const estilo = ESTILO_CATEGORIA[item.categoria];
+        const jaNoDia = meuRoteiro.includes(item.id);
+        const periodoAtual = periodosRoteiro[item.id] || periodoPadraoNovoItem;
+        return `
+          <div class="bg-white rounded-xl border border-stone-200 p-3 flex items-center justify-between gap-2.5">
+            <div class="min-w-0">
+              <p class="text-xs font-extrabold text-stone-900 truncate">${estilo.icone} ${item.nome}</p>
+              <p class="text-[11px] text-stone-500 truncate">${item.bairro} • <span class="text-esmeralda-escuro font-semibold">${item.preco}</span></p>
+              <p class="text-[10px] text-amber-800 truncate mt-0.5">🕒 ${item.horario}</p>
+            </div>
+            <button type="button" data-montador-add="${item.id}"
+              class="shrink-0 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                jaNoDia
+                  ? "bg-emerald-100 text-esmeralda-escuro border border-emerald-300"
+                  : "bg-terracota hover:bg-orange-700 text-white"
+              }">
+              ${jaNoDia ? `✓ ${periodoAtual}` : `+ ${periodoPadraoNovoItem}`}
+            </button>
+          </div>
+        `;
+      }).join("");
+
+      elListaDrawer.innerHTML = `
+        <div class="bg-white rounded-2xl border border-stone-200 p-3.5 space-y-2.5 shadow-xs">
+          <p class="text-xs font-extrabold text-stone-800">1. Escolha o período para adicionar:</p>
+          <div class="flex gap-1.5">${botoesPeriodo}</div>
+          <p class="text-xs font-extrabold text-stone-800 pt-1">2. Busque e adicione lugares ao seu dia:</p>
+          <input id="inputBuscaMontador" type="text" value="${buscaMontador.replace(/"/g, "&quot;")}"
+            placeholder="Ex: parque, shopping, jantar, churrasco..."
+            class="w-full px-3 py-2 rounded-xl border border-stone-300 text-xs text-stone-800 outline-none focus:border-esmeralda" />
+        </div>
+        <div class="space-y-2">
+          ${listaCandidatasHtml || `<p class="text-center text-xs text-stone-500 py-6">Nenhum lugar encontrado para "${buscaMontador}".</p>`}
+        </div>
+      `;
+
+      elListaDrawer.querySelectorAll("[data-periodo-padrao]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          periodoPadraoNovoItem = btn.getAttribute("data-periodo-padrao");
+          renderizarMontadorRoteiro();
+        });
+      });
+
+      const inputMontador = document.getElementById("inputBuscaMontador");
+      if (inputMontador) {
+        inputMontador.addEventListener("input", () => {
+          buscaMontador = inputMontador.value;
+          renderizarMontadorRoteiro();
+          const novoInput = document.getElementById("inputBuscaMontador");
+          if (novoInput) {
+            novoInput.focus();
+            novoInput.setSelectionRange(novoInput.value.length, novoInput.value.length);
+          }
+        });
+      }
+
+      elListaDrawer.querySelectorAll("[data-montador-add]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const id = btn.getAttribute("data-montador-add");
+          alternarNoRoteiro(id, periodoPadraoNovoItem);
+          renderizarMontadorRoteiro();
+        });
+      });
+    }
+
+    function atualizarContadoresERoteiro() {
+      const total = meuRoteiro.length;
+      elContadorRoteiro.textContent = total;
+      elContadorDrawer.textContent = total;
+      elBtnCopiarRoteiro.disabled = total === 0;
+      elBtnLimparRoteiro.disabled = total === 0;
+      atualizarEstiloAbasRoteiro();
+
+      const contagemPeriodos = { Manhã: 0, Tarde: 0, Noite: 0 };
+      let somaValores = 0;
+      meuRoteiro.forEach(id => {
+        const item = ATRACOES.find(a => a.id === id);
+        if (!item) return;
+        const p = periodosRoteiro[id] || sugerirPeriodoPorCategoria(item);
+        contagemPeriodos[p] = (contagemPeriodos[p] || 0) + 1;
+        somaValores += typeof item.valorMedio === "number" ? item.valorMedio : 0;
+      });
+
+      const mediaEstimada = total > 0 ? Math.round(somaValores / total) : 0;
+      elResumoParadasDia.textContent = `${total} ${total === 1 ? "parada" : "paradas"}`;
+      elResumoMediaPrecoDia.textContent = `💰 Média: R$ ${mediaEstimada}`;
+      elResumoPeriodosDia.textContent = `🌅 ${contagemPeriodos["Manhã"]} • ☀️ ${contagemPeriodos["Tarde"]} • 🌙 ${contagemPeriodos["Noite"]}`;
+      atualizarLinkWhatsAppRoteiro();
+
+      if (abaRoteiroAtiva === "criar") {
+        renderizarMontadorRoteiro();
+        return;
+      }
+
+      if (total === 0) {
+        elListaDrawer.innerHTML = `
+          <div class="bg-white rounded-2xl border border-dashed border-stone-300 p-7 text-center my-4">
+            <div class="text-3xl mb-2.5">🗓️</div>
+            <h3 class="font-bold text-stone-800 mb-1">Planeje o seu dia em Araçatuba</h3>
+            <p class="text-xs text-stone-500 mb-4 leading-relaxed">
+              Monte sua programação separando por <strong>Manhã</strong>, <strong>Tarde</strong> e <strong>Noite</strong>, ou carregue um roteiro pronto.
+            </p>
+            <button id="btnIrParaMontador" type="button"
+              class="px-4 py-2.5 rounded-xl bg-terracota hover:bg-orange-700 text-white text-xs font-bold transition cursor-pointer">
+              + Montar meu roteiro do dia
+            </button>
+          </div>
+        `;
+        const btnIr = document.getElementById("btnIrParaMontador");
+        if (btnIr) {
+          btnIr.addEventListener("click", () => {
+            abaRoteiroAtiva = "criar";
+            atualizarContadoresERoteiro();
+          });
+        }
+        return;
+      }
+
+      const blocosHtml = PERIODOS_DIA.map(periodo => {
+        const idsDoPeriodo = meuRoteiro.filter(id => {
+          const item = ATRACOES.find(a => a.id === id);
+          if (!item) return false;
+          const p = periodosRoteiro[id] || sugerirPeriodoPorCategoria(item);
+          return p === periodo;
+        });
+
+        const estiloPeriodo = ESTILO_PERIODO[periodo];
+        const itensHtml = idsDoPeriodo.length === 0
+          ? `<p class="text-[11px] text-stone-400 italic px-2 py-1">Nenhuma parada definida para a ${periodo.toLowerCase()}.</p>`
+          : idsDoPeriodo.map((id) => {
+              const item = ATRACOES.find(a => a.id === id);
+              if (!item) return "";
+              const estilo = ESTILO_CATEGORIA[item.categoria];
+              const ordemGeral = meuRoteiro.indexOf(id);
+              return `
+                <div class="bg-white rounded-2xl border border-stone-200 p-3.5 shadow-xs space-y-2">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="flex items-start gap-2.5 min-w-0">
+                      <span class="w-6 h-6 rounded-full bg-esmeralda text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">${ordemGeral + 1}</span>
+                      <div class="min-w-0">
+                        <h4 class="font-bold text-sm text-stone-900 leading-snug">${item.nome}</h4>
+                        <p class="text-[11px] text-stone-500">${estilo.icone} ${item.categoria} • ${item.bairro}</p>
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-0.5 shrink-0">
+                      <button type="button" data-mover-cima="${item.id}" ${ordemGeral === 0 ? "disabled" : ""}
+                        class="p-1 rounded-lg text-stone-400 hover:text-stone-800 hover:bg-stone-100 disabled:opacity-30 cursor-pointer" title="Subir parada">↑</button>
+                      <button type="button" data-mover-baixo="${item.id}" ${ordemGeral === meuRoteiro.length - 1 ? "disabled" : ""}
+                        class="p-1 rounded-lg text-stone-400 hover:text-stone-800 hover:bg-stone-100 disabled:opacity-30 cursor-pointer" title="Descer parada">↓</button>
+                      <button type="button" data-remover-roteiro="${item.id}"
+                        class="p-1 rounded-lg text-stone-400 hover:text-red-600 hover:bg-red-50 transition cursor-pointer"
+                        title="Remover do roteiro" aria-label="Remover ${item.nome}">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] font-medium pl-8">
+                    <span class="text-esmeralda-escuro">💰 ${item.preco}</span>
+                    <span class="text-amber-800">🕒 ${item.horario}</span>
+                  </div>
+
+                  <div class="flex items-center justify-between gap-2 pl-8 pt-1 border-t border-stone-100">
+                    <div class="flex items-center gap-1">
+                      ${PERIODOS_DIA.map(pOpt => `
+                        <button type="button" data-trocar-periodo="${item.id}" data-periodo-alvo="${pOpt}"
+                          class="px-2 py-0.5 rounded-md text-[10px] font-bold border transition cursor-pointer ${
+                            periodo === pOpt
+                              ? estiloPeriodo.badge
+                              : "bg-stone-50 text-stone-400 border-stone-200 hover:text-stone-700"
+                          }">${pOpt}</button>
+                      `).join("")}
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <button type="button" data-ver-mapa-dia="${item.id}"
+                        class="text-[11px] font-semibold text-esmeralda hover:underline cursor-pointer">Mapa</button>
+                      <a href="${linkRotaMaps(item)}" target="_blank" rel="noopener noreferrer"
+                        class="text-[11px] font-bold text-terracota hover:underline">Rota →</a>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join("");
+
+        return `
+          <div class="space-y-2">
+            <div class="flex items-center justify-between px-1">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-extrabold border ${estiloPeriodo.badge}">
+                <span>${estiloPeriodo.icone}</span>
+                <span>${periodo}</span>
+              </span>
+              <span class="text-[11px] font-semibold text-stone-500">${idsDoPeriodo.length} ${idsDoPeriodo.length === 1 ? "atividade" : "atividades"}</span>
+            </div>
+            <div class="space-y-2">${itensHtml}</div>
+          </div>
+        `;
+      }).join("");
+
+      elListaDrawer.innerHTML = blocosHtml;
+
+      elListaDrawer.querySelectorAll("[data-remover-roteiro]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          alternarNoRoteiro(btn.getAttribute("data-remover-roteiro"));
+        });
+      });
+
+      elListaDrawer.querySelectorAll("[data-mover-cima]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          moverParadaNoRoteiro(btn.getAttribute("data-mover-cima"), -1);
+        });
+      });
+
+      elListaDrawer.querySelectorAll("[data-mover-baixo]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          moverParadaNoRoteiro(btn.getAttribute("data-mover-baixo"), 1);
+        });
+      });
+
+      elListaDrawer.querySelectorAll("[data-trocar-periodo]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          alterarPeriodoItem(btn.getAttribute("data-trocar-periodo"), btn.getAttribute("data-periodo-alvo"));
+        });
+      });
+
+      elListaDrawer.querySelectorAll("[data-ver-mapa-dia]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const id = btn.getAttribute("data-ver-mapa-dia");
+          fecharDrawer();
+          focarAtracaoNoMapa(id);
+        });
+      });
+    }
+
+    // Modal de detalhes
+    function abrirModal(id) {
+      const atracao = ATRACOES.find(a => a.id === id);
+      if (!atracao) return;
+
+      atracaoAbertaId = id;
+      const estilo = ESTILO_CATEGORIA[atracao.categoria];
+
+      elModalTopo.className = `p-6 text-white relative ${estilo.topo}`;
+      elModalCategoria.innerHTML = `<span>${estilo.icone}</span><span>${atracao.categoria}</span>`;
+      elModalTitulo.textContent = atracao.nome;
+      elModalBairro.innerHTML = `<span>📍</span><span>${atracao.bairro}</span>`;
+      elModalDescricao.textContent = atracao.descricao;
+      elModalDica.textContent = atracao.dica;
+      elModalPreco.textContent = atracao.preco;
+      elModalHorario.textContent = atracao.horario;
+      elModalEndereco.textContent = atracao.endereco;
+      elBtnRotaGoogleMaps.href = linkRotaMaps(atracao);
+      elBtnGoogleMaps.href = linkMaps(atracao);
+      elTextoCopiarEndereco.textContent = "Copiar endereço";
+
+      atualizarBotaoRoteiroModal(id);
+
+      elModal.classList.remove("hidden");
+      elModal.classList.add("flex");
+    }
+
+    function fecharModal() {
+      elModal.classList.add("hidden");
+      elModal.classList.remove("flex");
+      atracaoAbertaId = null;
+    }
+
+    function atualizarBotaoRoteiroModal(id) {
+      const estaNoRoteiro = meuRoteiro.includes(id);
+      if (estaNoRoteiro) {
+        elBtnToggleRoteiroModal.className =
+          "w-full py-3 rounded-2xl font-bold text-sm sm:text-base transition flex items-center justify-center gap-2 cursor-pointer bg-red-50 text-red-700 border border-red-200 hover:bg-red-100";
+        elBtnToggleRoteiroModal.innerHTML = `<span>✕</span><span>Remover do meu roteiro</span>`;
+      } else {
+        elBtnToggleRoteiroModal.className =
+          "w-full py-3 rounded-2xl font-bold text-sm sm:text-base transition flex items-center justify-center gap-2 cursor-pointer bg-terracota hover:bg-orange-700 text-white shadow-sm";
+        elBtnToggleRoteiroModal.innerHTML = `<span>+</span><span>Adicionar ao meu roteiro</span>`;
+      }
+    }
+
+    // Drawer "Meu Roteiro"
+    function abrirDrawer(abaInicial = null) {
+      if (abaInicial) {
+        abaRoteiroAtiva = abaInicial;
+      }
+      atualizarContadoresERoteiro();
+      elDrawer.classList.remove("hidden");
+    }
+
+    function fecharDrawer() {
+      elDrawer.classList.add("hidden");
+    }
+
+    // Renderizar lista suspensa instantânea ao pesquisar
+    function renderizarDropdownBusca(buscaNorm) {
+      if (!buscaNorm) {
+        elDropdownBusca.classList.add("hidden");
+        elDropdownBusca.innerHTML = "";
+        return;
+      }
+
+      const encontradas = ATRACOES.filter(item => {
+        const alvo = normalizarTexto(`${item.nome} ${item.bairro} ${item.resumo} ${item.descricao} ${item.categoria} ${item.preco}`);
+        return alvo.includes(buscaNorm);
+      });
+
+      if (encontradas.length === 0) {
+        elDropdownBusca.innerHTML = `
+          <div class="p-4 text-center text-xs text-stone-500">
+            Nenhum resultado encontrado para "<strong class="text-stone-700">${termoBusca.trim()}</strong>".
+          </div>
+        `;
+        elDropdownBusca.classList.remove("hidden");
+        return;
+      }
+
+      elDropdownBusca.innerHTML = encontradas.map(item => {
+        const estilo = ESTILO_CATEGORIA[item.categoria];
+        return `
+          <button type="button" data-busca-id="${item.id}"
+            class="w-full text-left px-3.5 py-2.5 hover:bg-emerald-50/70 transition flex items-start justify-between gap-2.5 cursor-pointer">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="text-sm">${estilo.icone}</span>
+                <span class="text-xs sm:text-sm font-bold text-stone-900 truncate">${item.nome}</span>
+              </div>
+              <p class="text-[11px] text-stone-500 truncate mt-0.5">${item.bairro} • <span class="text-esmeralda-escuro font-semibold">${item.preco}</span></p>
+            </div>
+            <span class="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full border ${estilo.badge}">${item.categoria}</span>
+          </button>
+        `;
+      }).join("");
+
+      elDropdownBusca.classList.remove("hidden");
+
+      elDropdownBusca.querySelectorAll("[data-busca-id]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const id = btn.getAttribute("data-busca-id");
+          elDropdownBusca.classList.add("hidden");
+          focarAtracaoNoMapa(id);
+        });
+      });
+    }
+
+    // Eventos
+    elBusca.addEventListener("input", () => {
+      termoBusca = elBusca.value;
+      elBtnLimparBusca.classList.toggle("hidden", termoBusca.length === 0);
+      renderizarAtracoes();
+    });
+
+    elBusca.addEventListener("focus", () => {
+      if (termoBusca.trim().length > 0) {
+        renderizarDropdownBusca(normalizarTexto(termoBusca.trim()));
+      }
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest("#campoBusca") && !e.target.closest("#resultadosBuscaDropdown")) {
+        elDropdownBusca.classList.add("hidden");
+      }
+    });
+
+    elBtnLimparBusca.addEventListener("click", () => {
+      termoBusca = "";
+      elBusca.value = "";
+      elBtnLimparBusca.classList.add("hidden");
+      elDropdownBusca.classList.add("hidden");
+      renderizarAtracoes();
+      elBusca.focus();
+    });
+
+    elFiltroPreco.addEventListener("change", () => {
+      faixaPrecoAtiva = elFiltroPreco.value;
+      renderizarAtracoes();
+    });
+
+    if (elBtnPertoDeMim) {
+      elBtnPertoDeMim.addEventListener("click", ativarPertoDeMim);
+    }
+
+    elBtnResetarFiltros.addEventListener("click", () => {
+      categoriaAtiva = "Todos";
+      faixaPrecoAtiva = "Todos";
+      if (elFiltroPreco) elFiltroPreco.value = "Todos";
+      termoBusca = "";
+      elBusca.value = "";
+      elBtnLimparBusca.classList.add("hidden");
+      renderizarFiltros();
+      renderizarAtracoes();
+    });
+    elBtnAbrirRoteiro.addEventListener("click", () => abrirDrawer("dia"));
+    elBtnCriarRoteiroDia.addEventListener("click", () => abrirDrawer("criar"));
+    elAbaVerDia.addEventListener("click", () => {
+      abaRoteiroAtiva = "dia";
+      atualizarContadoresERoteiro();
+    });
+    elAbaCriarRoteiro.addEventListener("click", () => {
+      abaRoteiroAtiva = "criar";
+      atualizarContadoresERoteiro();
+    });
+    elBtnFecharDrawer.addEventListener("click", fecharDrawer);
+    elDrawerBackdrop.addEventListener("click", fecharDrawer);
+
+    function montarTextoRoteiroCompleto() {
+      const linhas = ["🌞 *Meu Roteiro do Dia — Viver Araçatuba*", ""];
+      PERIODOS_DIA.forEach(periodo => {
+        const idsPeriodo = meuRoteiro.filter(id => {
+          const item = ATRACOES.find(a => a.id === id);
+          if (!item) return false;
+          return (periodosRoteiro[id] || sugerirPeriodoPorCategoria(item)) === periodo;
+        });
+        if (idsPeriodo.length > 0) {
+          linhas.push(`${ESTILO_PERIODO[periodo].icone} *${periodo.toUpperCase()}*`);
+          idsPeriodo.forEach((id, idx) => {
+            const item = ATRACOES.find(a => a.id === id);
+            if (item) {
+              linhas.push(`${idx + 1}. *${item.nome}* (${item.bairro})`);
+              linhas.push(`   🕒 ${item.horario} | 💰 ${item.preco}`);
+              linhas.push(`   📍 Rota: ${linkRotaMaps(item)}`);
+            }
+          });
+          linhas.push("");
+        }
+      });
+      return linhas.join("\n").trim();
+    }
+
+    function atualizarLinkWhatsAppRoteiro() {
+      if (!elBtnCompartilharWhatsApp) return;
+      if (meuRoteiro.length === 0) {
+        elBtnCompartilharWhatsApp.href = "#";
+        elBtnCompartilharWhatsApp.classList.add("opacity-40", "pointer-events-none");
+        return;
+      }
+      elBtnCompartilharWhatsApp.classList.remove("opacity-40", "pointer-events-none");
+      const textoCodificado = encodeURIComponent(montarTextoRoteiroCompleto());
+      elBtnCompartilharWhatsApp.href = `https://wa.me/?text=${textoCodificado}`;
+    }
+
+    elBtnCopiarRoteiro.addEventListener("click", () => {
+      if (meuRoteiro.length === 0) return;
+      copiarTexto(montarTextoRoteiroCompleto(), () => {
+        elTextoCopiarRoteiro.textContent = "Roteiro copiado!";
+        mostrarToast("Roteiro copiado em texto!");
+        setTimeout(() => {
+          elTextoCopiarRoteiro.textContent = "Copiar roteiro em texto";
+        }, 2000);
+      });
+    });
+
+    elBtnLimparRoteiro.addEventListener("click", () => {
+      if (meuRoteiro.length === 0) return;
+      meuRoteiro = [];
+      periodosRoteiro = {};
+      salvarRoteiroStorage();
+      salvarPeriodosStorage();
+      atualizarContadoresERoteiro();
+      renderizarAtracoes();
+      mostrarToast("Roteiro do dia limpo.");
+    });
+
+    // Eventos dos botões do mapa
+    elBtnMapaRuas.addEventListener("click", () => {
+      if (!mapa) return;
+      if (mapa.hasLayer(camadaSatelite)) mapa.removeLayer(camadaSatelite);
+      if (mapa.hasLayer(camadaRotulos)) mapa.removeLayer(camadaRotulos);
+      if (!mapa.hasLayer(camadaRuas)) mapa.addLayer(camadaRuas);
+      elBtnMapaRuas.className = "px-3 py-1.5 rounded-lg text-xs font-semibold bg-esmeralda text-white transition cursor-pointer";
+      elBtnMapaSatelite.className = "px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-stone-700 border border-stone-300 hover:border-esmeralda transition cursor-pointer";
+    });
+
+    elBtnMapaSatelite.addEventListener("click", () => {
+      if (!mapa) return;
+      if (mapa.hasLayer(camadaRuas)) mapa.removeLayer(camadaRuas);
+      if (!mapa.hasLayer(camadaSatelite)) mapa.addLayer(camadaSatelite);
+      if (!mapa.hasLayer(camadaRotulos)) mapa.addLayer(camadaRotulos);
+      elBtnMapaSatelite.className = "px-3 py-1.5 rounded-lg text-xs font-semibold bg-esmeralda text-white transition cursor-pointer";
+      elBtnMapaRuas.className = "px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-stone-700 border border-stone-300 hover:border-esmeralda transition cursor-pointer";
+    });
+
+    elBtnCentralizarMapa.addEventListener("click", () => {
+      if (!mapa) return;
+      mapa.setView(CENTRO_ARACATUBA, 13);
+    });
+
+    // Tecla ESC fecha modal/drawer
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        if (!elModal.classList.contains("hidden")) fecharModal();
+        else if (!elDrawer.classList.contains("hidden")) fecharDrawer();
+      }
+    });
+
+    // Reajusta o mapa ao girar o celular ou redimensionar janela/tablet/PC
+    window.addEventListener("resize", () => {
+      if (mapa) {
+        setTimeout(() => mapa.invalidateSize(), 120);
+      }
+    });
+
+    // Inicialização
+    inicializarMapa();
+    carregarPrevisaoTempo();
+    renderizarFiltros();
+    renderizarAtracoes();
+    renderizarRoteirosSugeridos();
+    atualizarContadoresERoteiro();
+  </script>
+</body>
+</html>
